@@ -1,1 +1,4 @@
-node_modules/\ndist/\n*.db\n.smartroute/
+node_modules/
+dist/
+*.db
+.smartroute/
