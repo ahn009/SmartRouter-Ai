@@ -1,0 +1,50 @@
+{
+  "name": "smartroute-ai",
+  "version": "1.0.0",
+  "description": "Intelligent CLI dispatcher that routes AI coding tasks to Claude Code or OpenAI Codex CLI",
+  "main": "dist/src/cli.js",
+  "bin": {
+    "smartroute": "./dist/bin/smartroute.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "start": "node dist/bin/smartroute.js",
+    "prepublishOnly": "npm run build",
+    "postinstall": "node dist/scripts/postinstall.js || true"
+  },
+  "files": [
+    "dist/**/*",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "ai",
+    "cli",
+    "router",
+    "claude",
+    "codex",
+    "smartroute",
+    "dispatcher"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "better-sqlite3": "^11.0.0",
+    "chalk": "^5.3.0",
+    "commander": "^12.0.0",
+    "inquirer": "^9.0.0",
+    "ora": "^8.0.0",
+    "yaml": "^2.4.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.0.0",
+    "@types/node": "^20.0.0",
+    "typescript": "^5.5.0",
+    "vitest": "^2.0.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

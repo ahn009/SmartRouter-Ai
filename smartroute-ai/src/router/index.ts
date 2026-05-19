@@ -1,0 +1,166 @@
+import { ClassificationResult, TaskType } from '../classifier';
+import { SmartRouteConfig } from '../config/defaults';
+import { ROUTING_TABLE, getComplexityBand, RouteTarget } from './routing-table';
+
+export { RouteTarget } from './routing-table';
+
+export interface RoutingDecision {
+  tool: 'claude' | 'codex';
+  model: string;
+  reason: string;
+}
+
+export interface RoutingOptions {
+  preferTool?: 'claude' | 'codex';
+  forceModel?: string;
+  budget?: 'fast' | 'balanced' | 'quality';
+}
+
+export function route(
+  classification: ClassificationResult,
+  prompt: string,
+  config: SmartRouteConfig,
+  options: RoutingOptions = {}
+): RoutingDecision {
+  // 1. Check if user forced a specific model
+  if (options.forceModel) {
+    const tool = resolveToolForModel(options.forceModel, config);
+    return {
+      tool,
+      model: options.forceModel,
+      reason: `User forced model: ${options.forceModel}`,
+    };
+  }
+
+  // 2. Check if user forced a specific tool
+  if (options.preferTool) {
+    const toolConfig = config.tools[options.preferTool];
+    if (toolConfig && toolConfig.enabled) {
+      const model = selectModelForBudget(options.preferTool, classification, config, options.budget);
+      return {
+        tool: options.preferTool,
+        model,
+        reason: `User preferred tool: ${options.preferTool}`,
+      };
+    }
+  }
+
+  // 3. Check config overrides (pattern matching)
+  for (const override of config.overrides) {
+    if (prompt.toLowerCase().includes(override.pattern.toLowerCase())) {
+      return {
+        tool: override.tool,
+        model: override.model,
+        reason: `Config override matched pattern: "${override.pattern}"`,
+      };
+    }
+  }
+
+  // 4. Apply budget strategy
+  if (options.budget && options.budget !== 'balanced') {
+    return applyBudgetStrategy(options.budget, classification, config);
+  }
+
+  // 5. Use routing table (balanced strategy)
+  const band = getComplexityBand(classification.complexity);
+  const target = ROUTING_TABLE[classification.taskType]?.[band];
+
+  if (!target) {
+    // Fallback to default
+    return {
+      tool: config.routing.default_tool,
+      model: config.tools[config.routing.default_tool].default_model,
+      reason: `Default routing (no table match for ${classification.taskType}/${band})`,
+    };
+  }
+
+  // Verify the target tool is enabled
+  if (!config.tools[target.tool].enabled) {
+    const altTool: 'claude' | 'codex' = target.tool === 'claude' ? 'codex' : 'claude';
+    if (config.tools[altTool].enabled) {
+      return {
+        tool: altTool,
+        model: config.tools[altTool].default_model,
+        reason: `Fallback: ${target.tool} disabled, using ${altTool}`,
+      };
+    }
+  }
+
+  return {
+    tool: target.tool,
+    model: target.model,
+    reason: `Routing table: ${classification.taskType} + complexity ${classification.complexity} (${band})`,
+  };
+}
+
+function resolveToolForModel(model: string, config: SmartRouteConfig): 'claude' | 'codex' {
+  if (config.tools.claude.models.includes(model)) return 'claude';
+  if (config.tools.codex.models.includes(model)) return 'codex';
+  // Guess by prefix
+  if (model.startsWith('claude')) return 'claude';
+  if (model.startsWith('gpt') || model.startsWith('o4') || model.startsWith('codex')) return 'codex';
+  return config.routing.default_tool;
+}
+
+function selectModelForBudget(
+  tool: 'claude' | 'codex',
+  classification: ClassificationResult,
+  config: SmartRouteConfig,
+  budget?: 'fast' | 'balanced' | 'quality'
+): string {
+  const models = config.tools[tool].models;
+  if (!models.length) return config.tools[tool].default_model;
+
+  if (budget === 'fast') {
+    // Pick the cheapest/fastest model
+    return models[0]; // First model is typically cheapest
+  }
+  if (budget === 'quality') {
+    // Pick the best model
+    return models[models.length - 1]; // Last model is typically best
+  }
+
+  // Balanced: use the routing table result
+  const band = getComplexityBand(classification.complexity);
+  const target = ROUTING_TABLE[classification.taskType]?.[band];
+  if (target && target.tool === tool) return target.model;
+  return config.tools[tool].default_model;
+}
+
+function applyBudgetStrategy(
+  budget: 'fast' | 'quality',
+  classification: ClassificationResult,
+  config: SmartRouteConfig
+): RoutingDecision {
+  const defaultTool = config.routing.default_tool;
+
+  if (budget === 'fast') {
+    // Always use fastest/cheapest
+    if (config.tools.claude.enabled) {
+      return {
+        tool: 'claude',
+        model: 'claude-haiku-4-5',
+        reason: 'Budget: fast -- using cheapest model (haiku)',
+      };
+    }
+    return {
+      tool: 'codex',
+      model: 'o4-mini',
+      reason: 'Budget: fast -- using cheapest model (o4-mini)',
+    };
+  }
+
+  // quality: always use best
+  if (config.tools.claude.enabled) {
+    return {
+      tool: 'claude',
+      model: 'claude-opus-4-5',
+      reason: 'Budget: quality -- using best model (opus)',
+    };
+  }
+  return {
+    tool: 'codex',
+    model: 'gpt-4.1',
+    reason: 'Budget: quality -- using best model (gpt-4.1)',
+  };
+}
