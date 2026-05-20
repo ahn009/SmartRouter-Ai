@@ -107,6 +107,8 @@ smartroute --interactive
 | `smartroute history --last 20` | Show last 20 routing decisions |
 | `smartroute config` | Open config in editor |
 | `smartroute doctor` | Diagnose configuration issues |
+| `smartroute doctor --providers` | Deep provider diagnostics (auth/models/compatibility) |
+| `smartroute doctor --providers --fix` | Auto-fix config with healthiest provider |
 
 ## Routing Table
 
@@ -176,9 +178,13 @@ smartroute-ai/
 │   │   ├── index.ts           # Decision logic + overrides
 │   │   └── routing-table.ts   # Default routing matrix
 │   ├── session/               # Session tracking + affinity
-│   ├── executor/              # CLI subprocess spawning
-│   │   ├── claude.ts          # Claude Code spawner
-│   │   └── codex.ts           # Codex CLI spawner
+│   ├── providers/             # Provider adapters + diagnostics
+│   │   ├── claude.ts          # Claude Code adapter
+│   │   ├── codex.ts           # Codex CLI adapter
+│   │   ├── doctor.ts          # Provider diagnostics engine
+│   │   ├── health.ts          # Provider health cache
+│   │   └── model-cache.ts     # Model compatibility cache
+│   ├── executor/              # Unified executor (uses provider adapters)
 │   ├── fallback/              # Retry + fallback logic
 │   ├── analytics/             # SQLite logging + reporting
 │   ├── config/                # YAML config loader
@@ -192,10 +198,38 @@ SmartRoute tracks your working session. If you send a follow-up within 5 minutes
 
 ## Fallback System
 
-- If Claude Code fails (rate limit, error, timeout): automatically retries with Codex
-- If Codex fails: retries with Claude Code using a different model
-- If a tool fails 3+ times in 10 minutes: temporarily skipped in routing
-- Rate limit detection: switches to alternate tool for 15 minutes
+- **Provider health tracking**: Each provider's availability/latency is monitored and cached in `~/.smartroute/provider-health.json` with 5-minute TTL
+- **Intelligent fallback**: If primary provider fails (rate limit, auth error, timeout), SmartRoute automatically retries with alternate healthy provider
+- **Model compatibility cache**: Dynamically tracks which models are supported by each provider (e.g., if Codex rejects a model, SmartRoute auto-tries `gpt-4o` or `gpt-4.1` fallbacks and caches the result in `~/.smartroute/model-compat.json`)
+- **Circuit breaker**: If a tool fails 3+ times in 10 minutes, it's temporarily skipped in routing
+- **Rate limit mitigation**: Detected rate limits trigger 15-minute cooldown for that provider
+
+### Provider Doctor
+
+Run diagnostics to verify your setup:
+
+```bash
+# Basic diagnostics
+smartroute doctor
+
+# Deep provider diagnostics (checks auth, models, non-interactive mode)
+smartroute doctor --providers
+
+# Auto-fix: sets default_tool to healthiest authenticated provider
+smartroute doctor --providers --fix
+```
+
+**Example output:**
+```
+✓ claude | enabled=true installed=true nonInteractive=true auth=true
+  version: 2.1.145 (Claude Code)
+✓ codex | enabled=true installed=true nonInteractive=true auth=true
+  version: codex-cli 0.131.0
+! gemini | enabled=true installed=false nonInteractive=false auth=false
+  notes: binary not found
+
+Auto-fix: set default_tool=claude
+```
 
 ## Analytics
 
