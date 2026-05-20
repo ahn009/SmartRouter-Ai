@@ -33,7 +33,7 @@ const ROUTING_TABLE: Record<TaskType, Record<ComplexityBand, RouteTarget>> = {
   explanation: {
     low:  { tool: 'claude', model: 'claude-haiku-4-5' },
     mid:  { tool: 'claude', model: 'claude-sonnet-4-6' },
-    high: { tool: 'codex',  model: 'o4-mini' },
+    high: { tool: 'codex',  model: 'gpt-4o' },
   },
   test_writing: {
     low:  { tool: 'claude', model: 'claude-haiku-4-5' },

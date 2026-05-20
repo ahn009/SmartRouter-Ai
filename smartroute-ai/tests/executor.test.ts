@@ -32,9 +32,9 @@ describe('Executor', () => {
 
       expect(childProcess.spawn).toHaveBeenCalledWith(
         'claude',
-        ['-p', 'fix the bug', '--model', 'claude-sonnet-4-6', '--output-format', 'stream-json'],
+        ['-p', 'fix the bug', '--model', 'claude-sonnet-4-6', '--output-format', 'stream-json', '--verbose'],
         expect.objectContaining({
-          stdio: ['pipe', 'pipe', 'pipe'],
+          stdio: ['ignore', 'pipe', 'pipe'],
         })
       );
       expect(result.success).toBe(true);
@@ -110,9 +110,9 @@ describe('Executor', () => {
 
       expect(childProcess.spawn).toHaveBeenCalledWith(
         'codex',
-        ['--model', 'o4-mini', '--full-auto', '--quiet', 'explain closures'],
+        ['exec', '--model', 'o4-mini', '--skip-git-repo-check', 'explain closures'],
         expect.objectContaining({
-          stdio: ['pipe', 'pipe', 'pipe'],
+          stdio: ['inherit', 'pipe', 'pipe'],
         })
       );
       expect(result.success).toBe(true);

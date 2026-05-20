@@ -18,12 +18,12 @@ export function runCodex(prompt: string, model: string, binary = 'codex'): Promi
     let child: ChildProcess;
     try {
       child = spawn(binary, [
+        'exec',
         '--model', model,
-        '--full-auto',
-        '--quiet',
+        '--skip-git-repo-check',
         prompt,
       ], {
-        stdio: ['pipe', 'pipe', 'pipe'],
+        stdio: ['inherit', 'pipe', 'pipe'],
         env: { ...process.env },
       });
     } catch (err: any) {
@@ -51,7 +51,8 @@ export function runCodex(prompt: string, model: string, binary = 'codex'): Promi
         msg.includes('quota') ||
         msg.includes('too many requests') ||
         msg.includes('429') ||
-        msg.includes('Rate limit')
+        msg.includes('Rate limit') ||
+        msg.includes('limit reached')
       ) {
         rateLimited = true;
       }

@@ -76,10 +76,10 @@ describe('Router', () => {
     });
 
     // Explanation
-    it('routes explanation/high to codex/o4-mini', () => {
+    it('routes explanation/high to codex/gpt-4o', () => {
       const result = route(makeClassification('explanation', 8), 'explain complex topic', config);
       expect(result.tool).toBe('codex');
-      expect(result.model).toBe('o4-mini');
+      expect(result.model).toBe('gpt-4o');
     });
 
     // Quick Answer

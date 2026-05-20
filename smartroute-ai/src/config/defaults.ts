@@ -35,8 +35,8 @@ export const DEFAULT_CONFIG: SmartRouteConfig = {
     codex: {
       enabled: true,
       binary: 'codex',
-      models: ['o4-mini', 'gpt-4o', 'gpt-4.1'],
-      default_model: 'o4-mini',
+      models: ['gpt-4o', 'gpt-4.1'],
+      default_model: 'gpt-4o',
     },
   },
   routing: {
