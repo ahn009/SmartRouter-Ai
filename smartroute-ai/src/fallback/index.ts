@@ -1,6 +1,7 @@
 import { RoutingDecision } from '../router';
 import { SmartRouteConfig } from '../config/defaults';
 import { execute, ExecutionResult } from '../executor';
+import { updateProviderHealth, scoreFromResult } from '../providers/health';
 
 interface FailureRecord {
   tool: string;
@@ -99,6 +100,7 @@ export async function executeWithFallback(
     );
 
     if (result.success) {
+      updateProviderHealth({ provider: currentDecision.tool, healthy: true, score: 100, checkedAt: Date.now() });
       return { ...result, fallbackUsed: currentDecision !== decision, finalDecision: currentDecision };
     }
 
@@ -112,6 +114,13 @@ export async function executeWithFallback(
 
     // Record failure
     recordFailure(currentDecision.tool);
+    updateProviderHealth({
+      provider: currentDecision.tool,
+      healthy: false,
+      score: scoreFromResult(false, result.rateLimited, result.error),
+      message: result.error,
+      checkedAt: Date.now(),
+    });
 
     // Try fallback if primary failed
     if (currentDecision === decision) {
@@ -124,6 +133,7 @@ export async function executeWithFallback(
           );
 
           if (fallbackResult.success) {
+            updateProviderHealth({ provider: fallback.tool, healthy: true, score: 100, checkedAt: Date.now() });
             return { ...fallbackResult, fallbackUsed: true, finalDecision: fallback };
           }
 

@@ -15,6 +15,7 @@ import { logDecision } from './analytics';
 import { formatTodayStats, formatWeeklyStats, formatHistory } from './analytics/reporter';
 import { runSetup } from './setup';
 import { execSync } from 'child_process';
+import { diagnoseProviders } from './providers/doctor';
 
 const VERSION = '1.0.0';
 
@@ -178,7 +179,7 @@ async function runInteractive(options: any, config: SmartRouteConfig): Promise<v
   });
 }
 
-async function runDoctor(): Promise<void> {
+async function runDoctor(providerMode = false): Promise<void> {
   let chalk: any;
   try {
     const mod = await import('chalk');
@@ -200,7 +201,7 @@ async function runDoctor(): Promise<void> {
   }
 
   // Check tools
-  for (const tool of ['claude', 'codex']) {
+  for (const tool of ['claude', 'codex', 'gemini', 'jules']) {
     try {
       const path = execSync(`which ${tool} 2>/dev/null`, { encoding: 'utf-8' }).trim();
       console.log(`  ${chalk.green('✓')} ${tool}: ${path}`);
@@ -228,6 +229,18 @@ async function runDoctor(): Promise<void> {
     console.log(`  ${chalk.green('✓')} Analytics DB accessible`);
   } catch (err: any) {
     console.log(`  ${chalk.yellow('!')} Analytics DB: ${err.message}`);
+  }
+
+  if (providerMode) {
+    const config = loadConfig();
+    const results = await diagnoseProviders(config);
+    console.log(chalk.bold('\n  Provider diagnostics:\n'));
+    for (const r of results) {
+      const mark = r.enabled && r.installed && r.nonInteractiveOk && r.authLikelyOk ? chalk.green('✓') : chalk.yellow('!');
+      console.log(`  ${mark} ${r.provider} | enabled=${r.enabled} installed=${r.installed} nonInteractive=${r.nonInteractiveOk} auth=${r.authLikelyOk}`);
+      if (r.version) console.log(`    version: ${r.version}`);
+      if (r.notes.length) console.log(`    notes: ${r.notes.join('; ')}`);
+    }
   }
 
   console.log('');
@@ -352,8 +365,9 @@ export function run(binaryName = 'smartroute'): void {
   program
     .command('doctor')
     .description('Diagnose issues with SmartRoute configuration')
-    .action(async () => {
-      await runDoctor();
+    .option('--providers', 'Run deep provider diagnostics (auth/non-interactive/model compatibility smoke)')
+    .action(async (options: any) => {
+      await runDoctor(Boolean(options.providers));
     });
 
   program.parse();

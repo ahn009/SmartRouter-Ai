@@ -1,6 +1,7 @@
 import { ClassificationResult, TaskType } from '../classifier';
 import { SmartRouteConfig } from '../config/defaults';
 import { ROUTING_TABLE, getComplexityBand, RouteTarget } from './routing-table';
+import { getProviderHealth } from '../providers/health';
 
 export { RouteTarget } from './routing-table';
 
@@ -35,7 +36,9 @@ export function route(
   // 2. Check if user forced a specific tool
   if (options.preferTool) {
     const toolConfig = config.tools[options.preferTool];
-    if (toolConfig && toolConfig.enabled) {
+    const health = getProviderHealth(options.preferTool);
+    const healthyEnough = !health || health.score >= 25;
+    if (toolConfig && toolConfig.enabled && healthyEnough) {
       const model = selectModelForBudget(options.preferTool, classification, config, options.budget);
       return {
         tool: options.preferTool,
@@ -74,8 +77,10 @@ export function route(
     };
   }
 
-  // Verify the target tool is enabled
-  if (!config.tools[target.tool].enabled) {
+  // Verify the target tool is enabled and healthy
+  const targetHealth = getProviderHealth(target.tool);
+  const targetHealthy = !targetHealth || targetHealth.score >= 25;
+  if (!config.tools[target.tool].enabled || !targetHealthy) {
     const altTool = target.tool === 'claude' ? 'codex' : 'claude';
     if (config.tools[altTool].enabled) {
       return {
