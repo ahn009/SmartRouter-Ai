@@ -16,6 +16,9 @@ import { formatTodayStats, formatWeeklyStats, formatHistory } from './analytics/
 import { runSetup } from './setup';
 import { execSync } from 'child_process';
 import { diagnoseProviders } from './providers/doctor';
+import { getConfigPath } from './config';
+import * as fs from 'fs';
+import YAML from 'yaml';
 
 const VERSION = '1.0.0';
 
@@ -179,7 +182,7 @@ async function runInteractive(options: any, config: SmartRouteConfig): Promise<v
   });
 }
 
-async function runDoctor(providerMode = false): Promise<void> {
+async function runDoctor(providerMode = false, fixMode = false): Promise<void> {
   let chalk: any;
   try {
     const mod = await import('chalk');
@@ -240,6 +243,23 @@ async function runDoctor(providerMode = false): Promise<void> {
       console.log(`  ${mark} ${r.provider} | enabled=${r.enabled} installed=${r.installed} nonInteractive=${r.nonInteractiveOk} auth=${r.authLikelyOk}`);
       if (r.version) console.log(`    version: ${r.version}`);
       if (r.notes.length) console.log(`    notes: ${r.notes.join('; ')}`);
+    }
+
+    if (fixMode) {
+      const good = results.find((r) => r.enabled && r.installed && r.authLikelyOk && r.nonInteractiveOk);
+      if (good) {
+        const path = getConfigPath();
+        const raw = fs.readFileSync(path, 'utf-8');
+        const cfg = YAML.parse(raw);
+        cfg.routing.default_tool = good.provider;
+        if (cfg.tools?.[good.provider]?.models?.length) {
+          cfg.tools[good.provider].default_model = cfg.tools[good.provider].models[0];
+        }
+        fs.writeFileSync(path, YAML.stringify(cfg), 'utf-8');
+        console.log(`\n  Auto-fix: set default_tool=${good.provider}`);
+      } else {
+        console.log('\n  Auto-fix: no healthy provider found, no config changes made.');
+      }
     }
   }
 
@@ -366,8 +386,9 @@ export function run(binaryName = 'smartroute'): void {
     .command('doctor')
     .description('Diagnose issues with SmartRoute configuration')
     .option('--providers', 'Run deep provider diagnostics (auth/non-interactive/model compatibility smoke)')
+    .option('--fix', 'Attempt to auto-fix default provider/model based on diagnostics')
     .action(async (options: any) => {
-      await runDoctor(Boolean(options.providers));
+      await runDoctor(Boolean(options.providers), Boolean(options.fix));
     });
 
   program.parse();
