@@ -12,12 +12,9 @@ export interface RoutingOverride {
 }
 
 export interface SmartRouteConfig {
-  tools: {
-    claude: ToolConfig;
-    codex: ToolConfig;
-  };
+  tools: Record<string, ToolConfig>;
   routing: {
-    default_tool: 'claude' | 'codex';
+    default_tool: string;
     strategy: 'fast' | 'balanced' | 'quality';
     session_timeout_min: number;
   };
@@ -37,6 +34,18 @@ export const DEFAULT_CONFIG: SmartRouteConfig = {
       binary: 'codex',
       models: ['gpt-4o', 'gpt-4.1'],
       default_model: 'gpt-4o',
+    },
+    gemini: {
+      enabled: true,
+      binary: 'gemini',
+      models: ['default'],
+      default_model: 'default',
+    },
+    jules: {
+      enabled: true,
+      binary: 'jules',
+      models: ['default'],
+      default_model: 'default',
     },
   },
   routing: {

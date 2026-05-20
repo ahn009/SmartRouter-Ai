@@ -5,13 +5,13 @@ import { ROUTING_TABLE, getComplexityBand, RouteTarget } from './routing-table';
 export { RouteTarget } from './routing-table';
 
 export interface RoutingDecision {
-  tool: 'claude' | 'codex';
+  tool: string;
   model: string;
   reason: string;
 }
 
 export interface RoutingOptions {
-  preferTool?: 'claude' | 'codex';
+  preferTool?: string;
   forceModel?: string;
   budget?: 'fast' | 'balanced' | 'quality';
 }
@@ -76,7 +76,7 @@ export function route(
 
   // Verify the target tool is enabled
   if (!config.tools[target.tool].enabled) {
-    const altTool: 'claude' | 'codex' = target.tool === 'claude' ? 'codex' : 'claude';
+    const altTool = target.tool === 'claude' ? 'codex' : 'claude';
     if (config.tools[altTool].enabled) {
       return {
         tool: altTool,
@@ -93,17 +93,21 @@ export function route(
   };
 }
 
-function resolveToolForModel(model: string, config: SmartRouteConfig): 'claude' | 'codex' {
-  if (config.tools.claude.models.includes(model)) return 'claude';
-  if (config.tools.codex.models.includes(model)) return 'codex';
+function resolveToolForModel(model: string, config: SmartRouteConfig): string {
+  if (config.tools.claude?.models.includes(model)) return 'claude';
+  if (config.tools.codex?.models.includes(model)) return 'codex';
+  if (config.tools.gemini?.models.includes(model)) return 'gemini';
+  if (config.tools.jules?.models.includes(model)) return 'jules';
   // Guess by prefix
   if (model.startsWith('claude')) return 'claude';
   if (model.startsWith('gpt') || model.startsWith('o4') || model.startsWith('codex')) return 'codex';
+  if (model.startsWith('gemini')) return 'gemini';
+  if (model.startsWith('jules')) return 'jules';
   return config.routing.default_tool;
 }
 
 function selectModelForBudget(
-  tool: 'claude' | 'codex',
+  tool: string,
   classification: ClassificationResult,
   config: SmartRouteConfig,
   budget?: 'fast' | 'balanced' | 'quality'
@@ -145,8 +149,8 @@ function applyBudgetStrategy(
     }
     return {
       tool: 'codex',
-      model: 'o4-mini',
-      reason: 'Budget: fast -- using cheapest model (o4-mini)',
+      model: 'gpt-4o',
+      reason: 'Budget: fast -- using cheapest model (gpt-4o)',
     };
   }
 

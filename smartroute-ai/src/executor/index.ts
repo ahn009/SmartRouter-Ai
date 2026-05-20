@@ -1,20 +1,25 @@
 import { RoutingDecision } from '../router';
 import { SmartRouteConfig } from '../config/defaults';
-import { runClaude, ExecutionResult } from './claude';
-import { runCodex } from './codex';
+import { providerRegistry } from '../providers';
+import { ExecutionResult } from '../providers/types';
 
-export { ExecutionResult } from './claude';
+export { ExecutionResult } from '../providers/types';
 
 export async function execute(
   prompt: string,
   decision: RoutingDecision,
   config: SmartRouteConfig
 ): Promise<ExecutionResult> {
-  const binary = config.tools[decision.tool].binary;
-
-  if (decision.tool === 'claude') {
-    return runClaude(prompt, decision.model, binary);
-  } else {
-    return runCodex(prompt, decision.model, binary);
+  const toolConfig = (config.tools as any)[decision.tool];
+  const binary = toolConfig?.binary || decision.tool;
+  const adapter = (providerRegistry as any)[decision.tool];
+  if (!adapter) {
+    return {
+      success: false,
+      executionTimeMs: 0,
+      output: '',
+      error: `No provider adapter found for tool: ${decision.tool}`,
+    };
   }
+  return adapter.execute(prompt, decision.model, binary);
 }

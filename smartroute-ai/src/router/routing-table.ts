@@ -1,7 +1,7 @@
 import { TaskType } from '../classifier';
 
 export interface RouteTarget {
-  tool: 'claude' | 'codex';
+  tool: string;
   model: string;
 }
 

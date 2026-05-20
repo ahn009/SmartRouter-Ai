@@ -3,20 +3,20 @@ import { SmartRouteConfig } from '../config/defaults';
 import { execute, ExecutionResult } from '../executor';
 
 interface FailureRecord {
-  tool: 'claude' | 'codex';
+  tool: string;
   timestamp: number;
 }
 
 // In-memory failure tracking
 const failureHistory: FailureRecord[] = [];
-let rateLimitedTool: { tool: 'claude' | 'codex'; until: number } | null = null;
+let rateLimitedTool: { tool: string; until: number } | null = null;
 
 const FAILURE_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
 const MAX_FAILURES = 3;
 const RATE_LIMIT_COOLDOWN_MS = 15 * 60 * 1000; // 15 minutes
 const EXECUTION_TIMEOUT_MS = 120 * 1000; // 120 seconds
 
-function recordFailure(tool: 'claude' | 'codex'): void {
+function recordFailure(tool: string): void {
   failureHistory.push({ tool, timestamp: Date.now() });
   // Prune old entries
   const cutoff = Date.now() - FAILURE_WINDOW_MS;
@@ -25,12 +25,12 @@ function recordFailure(tool: 'claude' | 'codex'): void {
   }
 }
 
-function getRecentFailureCount(tool: 'claude' | 'codex'): number {
+function getRecentFailureCount(tool: string): number {
   const cutoff = Date.now() - FAILURE_WINDOW_MS;
   return failureHistory.filter((f) => f.tool === tool && f.timestamp >= cutoff).length;
 }
 
-function isToolAvailable(tool: 'claude' | 'codex'): boolean {
+function isToolAvailable(tool: string): boolean {
   // Check rate limit cooldown
   if (rateLimitedTool && rateLimitedTool.tool === tool && Date.now() < rateLimitedTool.until) {
     return false;
@@ -44,7 +44,7 @@ function isToolAvailable(tool: 'claude' | 'codex'): boolean {
   return true;
 }
 
-export function shouldSkipTool(tool: 'claude' | 'codex'): boolean {
+export function shouldSkipTool(tool: string): boolean {
   return !isToolAvailable(tool);
 }
 
@@ -52,10 +52,10 @@ function getFallbackDecision(
   originalDecision: RoutingDecision,
   config: SmartRouteConfig
 ): RoutingDecision | null {
-  const altTool: 'claude' | 'codex' = originalDecision.tool === 'claude' ? 'codex' : 'claude';
+  const fallbackOrder = ['codex', 'claude', 'gemini', 'jules'];
+  const altTool = fallbackOrder.find((t) => t !== originalDecision.tool && config.tools[t]?.enabled && isToolAvailable(t));
 
-  if (!config.tools[altTool].enabled) return null;
-  if (!isToolAvailable(altTool)) return null;
+  if (!altTool) return null;
 
   return {
     tool: altTool,

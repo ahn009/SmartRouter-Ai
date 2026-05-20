@@ -6,7 +6,7 @@ import { getSessionsDir } from '../config';
 
 export interface Session {
   id: string;
-  tool: 'claude' | 'codex';
+  tool: string;
   model: string;
   taskType: TaskType;
   lastActivity: number; // Unix timestamp ms
@@ -80,7 +80,7 @@ export function shouldKeepSession(
 }
 
 export function createSession(
-  tool: 'claude' | 'codex',
+  tool: string,
   model: string,
   taskType: TaskType
 ): Session {

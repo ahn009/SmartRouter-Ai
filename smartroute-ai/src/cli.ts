@@ -46,7 +46,7 @@ async function handlePrompt(
 
   // Build routing options
   const routingOpts: RoutingOptions = {};
-  if (options.prefer === 'claude' || options.prefer === 'codex') {
+  if (typeof options.prefer === 'string' && options.prefer.trim()) {
     routingOpts.preferTool = options.prefer;
   }
   if (options.model) {
@@ -233,11 +233,11 @@ async function runDoctor(): Promise<void> {
   console.log('');
 }
 
-export function run(): void {
+export function run(binaryName = 'smartroute'): void {
   const program = new Command();
 
   program
-    .name('smartroute')
+    .name(binaryName)
     .description('Intelligent CLI dispatcher that routes AI tasks to Claude Code or Codex')
     .version(VERSION);
 

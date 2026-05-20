@@ -4,7 +4,8 @@
   "description": "Intelligent CLI dispatcher that routes AI coding tasks to Claude Code or OpenAI Codex CLI",
   "main": "dist/src/cli.js",
   "bin": {
-    "smartroute": "./dist/bin/smartroute.js"
+    "smartroute": "./dist/bin/smartroute.js",
+    "ai": "./dist/bin/ai.js"
   },
   "scripts": {
     "build": "tsc",

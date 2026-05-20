@@ -65,7 +65,7 @@ function validateConfig(config: any): config is Partial<SmartRouteConfig> {
   if (typeof config !== 'object' || config === null) return false;
   if (config.tools) {
     if (typeof config.tools !== 'object') return false;
-    for (const tool of ['claude', 'codex']) {
+    for (const tool of Object.keys(config.tools)) {
       if (config.tools[tool]) {
         const t = config.tools[tool];
         if (t.enabled !== undefined && typeof t.enabled !== 'boolean') return false;
